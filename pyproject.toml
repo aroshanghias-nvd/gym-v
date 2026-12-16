@@ -28,6 +28,8 @@ include = ["gym_v", "gym_v.*"]
 [tool.setuptools.package-data]
 gym_v = [
     "envs/assets/**/*.png",
+    "envs/assets/**/*.gif",
+    "envs/assets/gamerl/words.txt",
     "envs/assets/**/*.jpg",
     "envs/assets/**/*.ttf",
     "envs/assets/**/*.otf",
