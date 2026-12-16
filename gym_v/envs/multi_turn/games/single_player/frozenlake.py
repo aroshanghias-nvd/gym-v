@@ -79,7 +79,12 @@ class FrozenLakeEnv(Env):
 
         logger.info("Reset FrozenLake.")
 
-        obs = Observation(image=self.render(), text=self._get_observation_text())
+        obs = Observation(image=self.render(), text=self._get_observation_text(),
+            metadata={
+                "text_prompt": self.description,
+                "state_text": self._get_observation_text(),
+            },
+        )
         info = {}
 
         return {agent_id: obs for agent_id in self._agent_ids}, {

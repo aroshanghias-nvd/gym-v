@@ -126,7 +126,7 @@ class RottenOrangesEnv(Env):
             metadata={
                 "state_text": grid_text,
                 **self._metadata,
-                "text_prompt": self._entry.get("question", ""),
+                "text_prompt": self.description,
             },
         )
         info = {
@@ -160,7 +160,7 @@ class RottenOrangesEnv(Env):
             text=None,
             metadata={
                 **self._metadata,
-                "text_prompt": self._entry.get("question", ""),
+                "text_prompt": self.description,
             },
         )
         info = {

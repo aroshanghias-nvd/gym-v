@@ -388,49 +388,51 @@ def draw_pyramid_2d(layers: dict, plot_level: str) -> Image.Image:
     num_levels = PLOT_LEVEL_MAP[plot_level]
 
     fig, axs = plt.subplots(1, num_levels, figsize=(25, 6))
-    if num_levels == 1:
-        axs = [axs]
+    try:
+        if num_levels == 1:
+            axs = [axs]
 
-    # Define color mapping
-    color_map = {"P0": "blue", "P1": "red", "--": "none"}
+        # Define color mapping
+        color_map = {"P0": "blue", "P1": "red", "--": "none"}
 
-    # Draw each layer
-    for i, (layer_id, layer_data) in enumerate(layers.items()):
-        if i >= num_levels:
-            break
-        ax = axs[i]
-        ax.set_title(f"Level {layer_id}", fontsize=40)
+        # Draw each layer
+        for i, (layer_id, layer_data) in enumerate(layers.items()):
+            if i >= num_levels:
+                break
+            ax = axs[i]
+            ax.set_title(f"Level {layer_id}", fontsize=40)
 
-        # Set axis range
-        ax.set_xlim(-0.5, len(layer_data[0]) - 0.5)
-        ax.set_ylim(-0.5, len(layer_data) - 0.5)
+            # Set axis range
+            ax.set_xlim(-0.5, len(layer_data[0]) - 0.5)
+            ax.set_ylim(-0.5, len(layer_data) - 0.5)
 
-        # Set axis ticks
-        ax.set_xticks(np.arange(len(layer_data[0])))
-        ax.set_yticks(np.arange(len(layer_data)))
-        ax.set_xticklabels([str(x) for x in range(len(layer_data[0]))], fontsize=40)
-        ax.set_yticklabels([str(y) for y in range(len(layer_data))], fontsize=40)
+            # Set axis ticks
+            ax.set_xticks(np.arange(len(layer_data[0])))
+            ax.set_yticks(np.arange(len(layer_data)))
+            ax.set_xticklabels([str(x) for x in range(len(layer_data[0]))], fontsize=40)
+            ax.set_yticklabels([str(y) for y in range(len(layer_data))], fontsize=40)
 
-        ax.invert_xaxis()
-        ax.set_xlabel("x-axis", fontsize=30)
-        ax.set_ylabel("y-axis", fontsize=30)
-        ax.yaxis.set_ticks_position("right")
-        ax.yaxis.set_label_position("right")
+            ax.invert_xaxis()
+            ax.set_xlabel("x-axis", fontsize=30)
+            ax.set_ylabel("y-axis", fontsize=30)
+            ax.yaxis.set_ticks_position("right")
+            ax.yaxis.set_label_position("right")
 
-        # Draw circles
-        for x, row in enumerate(layer_data):
-            for y, cell in enumerate(row):
-                if cell != "--":
-                    ax.scatter(
-                        x, y, s=2000, c=color_map[cell], marker="o", edgecolor="black"
-                    )
+            # Draw circles
+            for x, row in enumerate(layer_data):
+                for y, cell in enumerate(row):
+                    if cell != "--":
+                        ax.scatter(
+                            x, y, s=2000, c=color_map[cell], marker="o", edgecolor="black"
+                        )
 
-    # Adjust spacing
-    plt.subplots_adjust(left=0.05, right=0.95, top=0.9, bottom=0.2, wspace=0.3)
+        # Adjust spacing
+        plt.subplots_adjust(left=0.05, right=0.95, top=0.9, bottom=0.2, wspace=0.3)
 
-    buf = io.BytesIO()
-    plt.savefig(buf, format="PNG")
-    plt.close(fig)
+        buf = io.BytesIO()
+        plt.savefig(buf, format="PNG")
+    finally:
+        plt.close(fig)
     buf.seek(0)
 
     return Image.open(buf)
@@ -450,78 +452,80 @@ def draw_pyramid_3d(layers: dict, plot_level: str) -> Image.Image:
     color_map = {"P0": "blue", "P1": "red", "--": None}
 
     fig = plt.figure(figsize=(12, 12))
-    ax = fig.add_subplot(111, projection="3d")
+    try:
+        ax = fig.add_subplot(111, projection="3d")
 
-    ball_radius = 0.6  # Radius of the balls
+        ball_radius = 0.6  # Radius of the balls
 
-    # Draw each layer in 3D
-    for level, grid in layers.items():
-        if level >= num_levels:
-            break
-        for i, row in enumerate(grid):
-            for j, cell in enumerate(row):
-                if cell != "--":
-                    # Calculate positions to align higher layers' balls on the center of lower layers
-                    x = i + level * 0.5
-                    y = j + level * 0.5
-                    z = level
+        # Draw each layer in 3D
+        for level, grid in layers.items():
+            if level >= num_levels:
+                break
+            for i, row in enumerate(grid):
+                for j, cell in enumerate(row):
+                    if cell != "--":
+                        # Calculate positions to align higher layers' balls on the center of lower layers
+                        x = i + level * 0.5
+                        y = j + level * 0.5
+                        z = level
 
-                    # Draw a sphere to represent the ball
-                    u, v = np.mgrid[0 : 2 * np.pi : 20j, 0 : np.pi : 10j]
-                    sphere_x = ball_radius * np.cos(u) * np.sin(v) + x
-                    sphere_y = ball_radius * np.sin(u) * np.sin(v) + y
-                    sphere_z = ball_radius * np.cos(v) + z
-                    ax.plot_surface(
-                        sphere_x,
-                        sphere_y,
-                        sphere_z,
-                        color=color_map[cell],
-                        edgecolor="k",
-                        linewidth=0.5,
-                    )
+                        # Draw a sphere to represent the ball
+                        u, v = np.mgrid[0 : 2 * np.pi : 20j, 0 : np.pi : 10j]
+                        sphere_x = ball_radius * np.cos(u) * np.sin(v) + x
+                        sphere_y = ball_radius * np.sin(u) * np.sin(v) + y
+                        sphere_z = ball_radius * np.cos(v) + z
+                        ax.plot_surface(
+                            sphere_x,
+                            sphere_y,
+                            sphere_z,
+                            color=color_map[cell],
+                            edgecolor="k",
+                            linewidth=0.5,
+                        )
 
-    # Add legend
-    legend_elements = [
-        plt.Line2D(
-            [0],
-            [0],
-            marker="o",
-            color="w",
-            markerfacecolor="blue",
-            markersize=15,
-            label="PLAYER_0",
-        ),
-        plt.Line2D(
-            [0],
-            [0],
-            marker="o",
-            color="w",
-            markerfacecolor="red",
-            markersize=15,
-            label="PLAYER_1",
-        ),
-    ]
-    ax.legend(
-        handles=legend_elements, loc="upper left", prop={"size": 20}, markerscale=2.0
-    )
+        # Add legend
+        legend_elements = [
+            plt.Line2D(
+                [0],
+                [0],
+                marker="o",
+                color="w",
+                markerfacecolor="blue",
+                markersize=15,
+                label="PLAYER_0",
+            ),
+            plt.Line2D(
+                [0],
+                [0],
+                marker="o",
+                color="w",
+                markerfacecolor="red",
+                markersize=15,
+                label="PLAYER_1",
+            ),
+        ]
+        ax.legend(
+            handles=legend_elements, loc="upper left", prop={"size": 20}, markerscale=2.0
+        )
 
-    # Set axis limits (matching original: X-axis inverted, Y-axis normal)
-    ax.set_xlim(num_levels, -1)  # X-axis: from large to small (inverted)
-    ax.set_ylim(-1, num_levels)  # Y-axis: from small to large (normal)
-    ax.set_zlim(-0.5, num_levels)
-    ax.set_xlabel("X-axis", fontsize=15)
-    ax.set_ylabel("Y-axis", fontsize=15)
-    ax.set_zlabel("Z-axis", fontsize=15)
-    ax.set_xticks(range(0, num_levels))
-    ax.set_yticks(range(0, num_levels))
-    ax.set_zticks(range(0, num_levels))
-    ax.tick_params(axis="x", labelsize=15)
-    ax.tick_params(axis="y", labelsize=15)
-    ax.tick_params(axis="z", labelsize=15)
+        # Set axis limits (matching original: X-axis inverted, Y-axis normal)
+        ax.set_xlim(num_levels, -1)  # X-axis: from large to small (inverted)
+        ax.set_ylim(-1, num_levels)  # Y-axis: from small to large (normal)
+        ax.set_zlim(-0.5, num_levels)
+        ax.set_xlabel("X-axis", fontsize=15)
+        ax.set_ylabel("Y-axis", fontsize=15)
+        ax.set_zlabel("Z-axis", fontsize=15)
+        ax.set_xticks(range(0, num_levels))
+        ax.set_yticks(range(0, num_levels))
+        ax.set_zticks(range(0, num_levels))
+        ax.tick_params(axis="x", labelsize=15)
+        ax.tick_params(axis="y", labelsize=15)
+        ax.tick_params(axis="z", labelsize=15)
 
-    buf = io.BytesIO()
-    plt.savefig(buf, format="PNG")
-    plt.close(fig)
+        buf = io.BytesIO()
+        plt.savefig(buf, format="PNG")
+    finally:
+        plt.close(fig)
     buf.seek(0)
 
     return Image.open(buf)
@@ -559,7 +563,7 @@ def draw_pyramid_combined(layers: dict, plot_level: str) -> Image.Image:
 GAME_RULES = dedent("""
     Pyramid Chess Rules:
 0. Game Board:
-The game board is square and comes in various sizes: 3x3, 4x4, or 5x5. On an nxn board, there are n levels (0 to n-1). At each level k, the x and y coordinates range from 0 to n-1-k, resulting in (n-k)**2 slots per level. The slots in the lower levels act as the base for the slots in the upper levels. Slots at level 0 have no base, while slots at level j (j!=0) with coordinates (m,n) are supported by four base slots (m,n),(m+1,n),(m,n+1),(m+1,n+1) from level j-1. The top-left slot on each level is (0,0).
+The game board is square. On an nxn board, there are n levels (0 to n-1). At each level k, the x and y coordinates range from 0 to n-1-k, resulting in (n-k)**2 slots per level. The slots in the lower levels act as the base for the slots in the upper levels. Slots at level 0 have no base, while slots at level j (j!=0) with coordinates (m,n) are supported by four base slots (m,n),(m+1,n),(m,n+1),(m+1,n+1) from level j-1. The top-left slot on each level is (0,0).
 
 1. Players and Initial Setup:
 The game is played between two players, designated as PLAYER_0 and PLAYER_1, each using balls of a distinct color from their color pool, blue balls for PLAYER_0 and red balls for PLAYER_1. Players take turns placing their balls on a square game board. The number of balls available to each player depends on the size of the board: on a 3x3 board, each player has 7 balls; on a 4x4 board, each has 15 balls; and on a 5x5 board, PLAYER_0 (the first player to place a ball) has 28 balls, while PLAYER_1 has 27 balls.
@@ -740,7 +744,7 @@ class PyramidChessQAEnv(Env):
             text=None,
             metadata={
                 "state_text": text_state,
-                "text_prompt": f"{text_state}\n\n{self.description}",
+                "text_prompt": f"{self.description}",
                 "question": self._question,
                 "options": self._options,
                 "question_type": q_type["name"],

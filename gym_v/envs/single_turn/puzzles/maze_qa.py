@@ -224,7 +224,7 @@ Grid (#=wall, .=path, P=player, G=goal):
             text=None,
             metadata={
                 "state_text": text_state,
-                "text_prompt": f"{text_state}\n\n{self.description}",
+                "text_prompt": f"{self.description}",
                 "question": self._question,
                 "options": self._options,
                 "question_type": self.QUESTION_TYPES[self._question_type_idx]["name"],

@@ -22,8 +22,8 @@ It is guaranteed that:
 (1) all the coordinates are integers;
 (2) no two points have the same coordinates;
 (3) no three points are on the same line.
-Below is the set of points:
-{points}
+
+The set of points is given in the image.
 
 Your task is to find the **convex hull** of these points, which is the smallest convex polygon that contains all the points.
 

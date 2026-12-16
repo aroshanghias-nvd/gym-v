@@ -127,7 +127,7 @@ class LangtonAntQAEnv(Env):
             oracle_answer=self._oracle_answer,
         )
 
-    def _get_state_text(self) -> str:
+    def _get_state_text(self, grid=True) -> str:
         """Generate text description of current Langton's Ant state.
 
         Returns a grid representation matching the rendered image.
@@ -144,11 +144,15 @@ class LangtonAntQAEnv(Env):
                     row_chars.append(".")
             grid.append("".join(row_chars))
 
-        grid_str = "\n".join(grid)
-        return f"""Grid Size: {self._grid_size}x{self._grid_size}
-Ant Position: ({self._ant_x}, {self._ant_y}) facing {self._ant_direction}
-Grid (A=ant, #=black, .=white):
-{grid_str}"""
+        if grid:
+            grid_str = "\n".join(grid)
+            return f"""Grid Size: {self._grid_size}x{self._grid_size}
+    Ant Position: ({self._ant_x}, {self._ant_y}) facing {self._ant_direction}
+    Grid (A=ant, #=black, .=white):
+    {grid_str}"""
+        else:
+            return f"""Grid Size: {self._grid_size}x{self._grid_size}
+    Ant Position: ({self._ant_x}, {self._ant_y}) facing {self._ant_direction}"""
 
     def reset(
         self, *, seed: int | None = None, options: dict[str, Any] | None = None
