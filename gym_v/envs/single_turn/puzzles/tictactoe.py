@@ -216,6 +216,9 @@ GAME_RULES = dedent("""
     - The game is played on a 3×3 grid
     - Two players: O (red) and X (blue)
     - O always plays first
+    - Positions are (row, column), starting at (0, 0) at the top left.
+    - Break ties in row-major order. Choose None if the game has ended or if you cannot block
+      all immediate threats and have no immediate win.
 
     ## How to Play
     1. Players take turns placing their mark in an empty cell
@@ -349,19 +352,21 @@ Grid (O=first player, X=second player, .=empty):
 
         # Reset game and create random state
         self._game.reset()
-        self._generate_random_state()
 
         # Generate question
         if self._question_type_param is not None:
             self._question_type_idx = self._question_type_param
         else:
             self._question_type_idx = int(self.np_random.integers(0, 3))
+        # Color questions can use completed boards. Keep their seeded images
+        # identical and rewind winning moves only for strategy questions.
+        self._generate_random_state(require_live=self._question_type_idx != 0)
         q_type = self.QUESTION_TYPES[self._question_type_idx]
 
         # Generate question - sets _question, _options, _oracle_answer
         result = self._generate_question(self._question_type_idx)
         self._question = result["question"]
-        self._options = result.get("options")
+        self._options = result["options"]
         self._oracle_answer = result["answer"]
 
         text_state = self._get_state_text()
@@ -388,7 +393,7 @@ Grid (O=first player, X=second player, .=empty):
             agent_id: info for agent_id in self._agent_ids
         }
 
-    def _generate_random_state(self):
+    def _generate_random_state(self, *, require_live: bool):
         """Generate a random valid game state."""
         # Randomly decide how many moves to make (1-6 moves)
         num_moves = self.py_random.randint(1, 6)
@@ -400,6 +405,11 @@ Grid (O=first player, X=second player, .=empty):
             if i < len(available_positions):
                 row, col = available_positions[i]
                 self._game.board[row][col] = 1 if i % 2 == 0 else -1
+                # Only ask move questions about a game that is still in progress.
+                if require_live and self._game.check_winner():
+                    self._game.board[row][col] = 0
+                    num_moves = i
+                    break
 
         # Set current player (alternates based on number of moves)
         self._game.current_player = 1 if num_moves % 2 == 0 else -1
@@ -411,7 +421,7 @@ Grid (O=first player, X=second player, .=empty):
             q_type: Question type (0-2)
 
         Returns:
-            Dictionary with 'question', 'answer', and 'analysis' keys
+            Dictionary with 'question', 'options', 'answer', and 'analysis' keys
         """
         if q_type == 0:
             return self._generate_question_type_0()
@@ -445,17 +455,27 @@ Grid (O=first player, X=second player, .=empty):
             answer = "C"
             color = "white"
 
-        question = f"""{GAME_RULES}
+        return {
+            "question": f"What is the color of the block at position ({row}, {col})?",
+            "options": ["red", "blue", "white"],
+            "answer": answer,
+            "analysis": f"Looking at position ({row}, {col}), we can see it is {color}.",
+        }
 
-**Question:** What is the color of the block at position ({row}, {col})?
-
-A. red
-B. blue
-C. white"""
-
-        analysis = f"Looking at position ({row}, {col}), we can see it is {color}."
-
-        return {"question": question, "answer": answer, "analysis": analysis}
+    def _move_options(self, move: tuple[int, int] | None) -> tuple[list[str], str]:
+        """Place the answer uniformly and draw the distractors without replacement."""
+        positions = [(r, c) for r in range(3) for c in range(3)]
+        self.py_random.shuffle(positions)
+        correct_index = self.py_random.randint(0, 7)
+        # Always include None so neither its presence nor its slot reveals the answer.
+        if move is None:
+            options = [str(pos) for pos in positions[:7]]
+        else:
+            positions.remove(move)
+            options = [str(pos) for pos in positions[:6]]
+            options.insert(self.py_random.randint(0, 6), "None")
+        options.insert(correct_index, str(move))
+        return options, chr(ord("A") + correct_index)
 
     def _generate_question_type_1(self) -> dict[str, Any]:
         """Type 1: What is the optimal move for the current player?
@@ -469,51 +489,12 @@ C. white"""
         # Find optimal move
         best_move, explanation = self._game.find_best_move(current_player)
 
-        # Generate 8 random positions (including the best move if it exists)
-        all_positions = [(r, c) for r in range(3) for c in range(3)]
-        self.py_random.shuffle(all_positions)
-
-        # Build options
-        options = []
-        correct_option = None
-
-        if best_move is None:
-            # No valid move exists
-            correct_option = "A"
-            options.append(("A", "None"))
-            for i, pos in enumerate(all_positions[:7]):
-                options.append((chr(66 + i), f"({pos[0]}, {pos[1]})"))
-        else:
-            # Place best move randomly in options
-            correct_option = chr(65 + self.py_random.randint(0, 7))
-
-            for i in range(8):
-                opt_letter = chr(65 + i)
-                if opt_letter == correct_option:
-                    options.append((opt_letter, f"({best_move[0]}, {best_move[1]})"))
-                else:
-                    # Use other positions
-                    pos_idx = i if i < all_positions.index(best_move) else i - 1
-                    if pos_idx < len(all_positions):
-                        pos = all_positions[pos_idx]
-                        if pos != best_move:
-                            options.append((opt_letter, f"({pos[0]}, {pos[1]})"))
-
-        # Build question text
-        question = f"""{GAME_RULES}
-
-**Question:** What is the optimal move for the current player ({player_name})?
-
-"""
-        for opt_letter, opt_text in options:
-            question += f"{opt_letter}. {opt_text}\n"
-
-        analysis = explanation
-
+        options, answer = self._move_options(best_move)
         return {
-            "question": question.strip(),
-            "answer": correct_option,
-            "analysis": analysis,
+            "question": f"What is the optimal move for the current player ({player_name})?",
+            "options": options,
+            "answer": answer,
+            "analysis": explanation,
         }
 
     def _generate_question_type_2(self) -> dict[str, Any]:
@@ -546,58 +527,21 @@ C. white"""
             game_copy.make_move(move_pos[0], move_pos[1], current_player)
 
             # Find opponent's best response
-            opponent_response, explanation = game_copy.find_best_move(opponent)
+            if game_copy.check_winner():
+                opponent_response = None
+                explanation = "The proposed move wins the game; there is no response."
+            else:
+                opponent_response, explanation = game_copy.find_best_move(opponent)
 
-        # Generate 8 random positions (including opponent's response if it exists)
-        all_positions = [(r, c) for r in range(3) for c in range(3)]
-        self.py_random.shuffle(all_positions)
-
-        # Build options
-        options = []
-        correct_option = None
-
-        if opponent_response is None:
-            # No valid response exists
-            correct_option = "A"
-            options.append(("A", "None"))
-            for i, pos in enumerate(all_positions[:7]):
-                options.append((chr(66 + i), f"({pos[0]}, {pos[1]})"))
-        else:
-            # Place opponent's response randomly in options
-            correct_option = chr(65 + self.py_random.randint(0, 7))
-
-            for i in range(8):
-                opt_letter = chr(65 + i)
-                if opt_letter == correct_option:
-                    options.append(
-                        (
-                            opt_letter,
-                            f"({opponent_response[0]}, {opponent_response[1]})",
-                        )
-                    )
-                else:
-                    # Use other positions
-                    pos_idx = i if i < all_positions.index(opponent_response) else i - 1
-                    if pos_idx < len(all_positions):
-                        pos = all_positions[pos_idx]
-                        if pos != opponent_response:
-                            options.append((opt_letter, f"({pos[0]}, {pos[1]})"))
-
-        # Build question text
-        question = f"""{GAME_RULES}
-
-**Question:** If the current player ({player_name}) moves to position ({move_pos[0]}, {move_pos[1]}), what is the opponent's ({opponent_name}) optimal response?
-
-"""
-        for opt_letter, opt_text in options:
-            question += f"{opt_letter}. {opt_text}\n"
-
-        analysis = explanation
-
+        options, answer = self._move_options(opponent_response)
         return {
-            "question": question.strip(),
-            "answer": correct_option,
-            "analysis": analysis,
+            "question": (
+                f"If the current player ({player_name}) moves to position {move_pos}, "
+                f"what is the opponent's ({opponent_name}) optimal response?"
+            ),
+            "options": options,
+            "answer": answer,
+            "analysis": explanation,
         }
 
     def _score_answer(self, answer: str) -> float:

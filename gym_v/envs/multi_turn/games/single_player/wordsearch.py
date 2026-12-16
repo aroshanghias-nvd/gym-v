@@ -45,24 +45,12 @@ class WordSearchEnv(Env):
     @property
     def description(self) -> str:
         return dedent("""
-            You are participating in a Word Search challenge
-            modeled as {'Hardcore' if self.hardcore else 'Basic'}. The objective is to find and highlight hidden words
-            on the grid below. The rows and columns are numbered for your reference.
-
-            Here is the current state of the Word Search board:
-            ----------------------------------------
-            Words you have already found are marked in square brackets [ ]. Each row and column is numbered for clarity.
-
-            To locate a word, specify the row and column of its start and end letters. Note that words are either across or down.
-            You may type your response and thoughts in any manner. But you may only submit one submission at a time. For your submissions, use the format '[start_row start_col end_row end_col]'.
-            For instance, if you want to find the word 'HELLO' starting at row 1, column 1 and ending at row 1, column 5, enter '[1 1 1 5]'.
-
-            Guidelines:
-            - Each guess must be unique; you cannot repeat the same guess.
-            - You have a total of 20 incorrect attempts remaining.
-            - The history of your attempts will be recorded below.
-
-            Make your guesses carefully and strategically. Good luck, Player {player_id}! Let's see how many words you can find!
+            Find the words listed beside the grid. Words run across or down.
+            Count rows from the top and columns from the left, starting at zero.
+            Give the first and last cell as [start_row start_col end_row end_col].
+            For example, enter [0 0 0 4] for the first five letters in the top row.
+            Submit one word per turn. Found words turn green. Do not repeat guesses.
+            The game ends after 20 incorrect attempts or when you find all words.
         """).strip()
 
     def reset(

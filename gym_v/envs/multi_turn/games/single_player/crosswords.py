@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from importlib import resources
+import re
 from textwrap import dedent
 from typing import Any
 
@@ -56,9 +57,9 @@ class CrosswordsEnv(Env):
     def description(self) -> str:
         return dedent("""
             You are playing Crosswords.
-            Here is the current state of the Crosswords grid. Each row and column are numbered.
+            Fill the white cells. Count rows from the top and columns from the left, starting at zero.
 
-            You can only provide one response per turn. Hence, plan your approach and risk appetite. Only guesses in the format of [row column letter] will be fetched from your response, e.g. [0 0 d], [1 2 G].
+            Submit one or more guesses in a single response, e.g. [0 0 d] [1 2 G]. Use [row column letter] for each new cell.
         """).strip()
 
     def reset(
@@ -70,7 +71,12 @@ class CrosswordsEnv(Env):
 
         logger.info("Reset Crosswords.")
 
-        obs = Observation(image=self.render(), text=self._get_observation_text())
+        # Board feedback is filtered out, but clues are part of the initial task.
+        feedback = self._get_observation_text()
+        clues = self._format_clues(self._ta_env.state.game_state)
+        obs = Observation(
+            image=self.render(), text=f"{clues}\n{feedback}" if feedback else clues
+        )
         info = {}
 
         return {agent_id: obs for agent_id in self._agent_ids}, {
@@ -185,7 +191,19 @@ class CrosswordsEnv(Env):
 
         return img
 
-    def _get_observation_text(self) -> str:
+    @staticmethod
+    def _format_clues(state: dict[str, Any]) -> str:
+        lines = ["Clues (starting row, column)"]
+        for word, (row, col, direction) in state["placed_words"].items():
+            # TextArena 0.7.4 has incorrect lengths and some fill-in-the-blank
+            # clues include the answer verbatim. Only display placed entries.
+            clue = state["clues"][word].strip()
+            clue = re.sub(r"\s*\(\d+ letters?\)", "", clue, flags=re.I)
+            clue = re.sub(rf"\b{re.escape(word)}\b", "___", clue, flags=re.I)
+            lines.append(f"({row}, {col}) {direction} ({len(word)} letters) — {clue}")
+        return "\n".join(lines)
+
+    def _get_observation_text(self) -> str | None:
         _, ta_obs = self._ta_env.get_observation()
         obs_text = []
 

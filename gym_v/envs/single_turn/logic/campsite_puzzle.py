@@ -62,8 +62,15 @@ The matrix is given in **row-major order**, with each row represented as a strin
             size_hint = f"{self._n} x {self._m}"
         else:
             size_hint = "N x M"
-        return dedent(
-            f"""
+        counts = ""
+        if self._row_counts is not None and self._col_counts is not None:
+            counts = (
+                f"\n\nRequired ones per row (top to bottom): {self._row_counts}"
+                f"\nRequired ones per column (left to right): {self._col_counts}"
+            )
+        return (
+            dedent(
+                f"""
             This is a Campsite puzzle. Given a grid with some cells pre-filled with \
             '0' or '1' and some empty cells marked '*', the goal is to fill all empty \
             cells with either '0' or '1' while satisfying adjacency and count constraints.
@@ -86,7 +93,9 @@ The matrix is given in **row-major order**, with each row represented as a strin
             character is either '0' or '1'. The output should match the format of \
             the input (i.e., one row per line, no separators).
             """
-        ).strip()
+            ).strip()
+            + counts
+        )
 
     def _get_state_text(self) -> str:
         """Return text representation of the campsite grid."""
