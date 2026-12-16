@@ -3,15 +3,36 @@
 from __future__ import annotations
 
 from importlib import resources
+from random import Random
 from textwrap import dedent
 from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 import textarena as ta
+from textarena.envs.Minesweeper.env import MinesweeperEnv as TextArenaMinesweeper
 
 from gym_v import Env, Observation, get_logger
 
 logger = get_logger()
+
+
+class _SessionMinesweeper(TextArenaMinesweeper):
+    """Keep delayed first-move placement independent of other TextArena sessions."""
+
+    rng: Random
+
+    def setup_mines(self, safe_row: int, safe_col: int) -> None:
+        # Match the draws and rejection order of serial TextArena 0.7.4.
+        remaining = self.num_mines
+        while remaining > 0:
+            row = self.rng.randrange(self.rows)
+            col = self.rng.randrange(self.cols)
+            if abs(row - safe_row) <= 1 and abs(col - safe_col) <= 1:
+                continue
+            if self.grid[row][col] != -1:
+                self.grid[row][col] = -1
+                remaining -= 1
+        self.calculate_adjacent_numbers()
 
 
 class MinesweeperEnv(Env):
@@ -42,6 +63,12 @@ class MinesweeperEnv(Env):
         **kwargs,
     ):
         super().__init__(**kwargs)
+        # Every legal opening must fit, even when the safe zone is largest.
+        capacity = rows * cols - min(3, rows) * min(3, cols)
+        if rows <= 0 or cols <= 0 or not 0 <= num_mines <= capacity:
+            raise ValueError(
+                "Invalid board or mine count for the first move's safe zone"
+            )
         self._rows = rows
         self._cols = cols
         self._num_mines = num_mines
@@ -49,8 +76,7 @@ class MinesweeperEnv(Env):
         self.num_players = num_players
         self._agent_ids = {f"agent_{i}" for i in range(num_players)}
 
-        self._ta_env = ta.make(
-            "Minesweeper-v0-raw",
+        self._ta_env = _SessionMinesweeper(
             rows=rows,
             cols=cols,
             num_mines=num_mines,
@@ -76,7 +102,10 @@ class MinesweeperEnv(Env):
     ) -> tuple[dict[str, Observation], dict[str, Any]]:
         super().reset(seed=seed)
 
-        self._ta_env.reset(num_players=self.num_players, seed=seed)
+        # Reuse Gym-V's stream across unseeded resets. Passing a seed to
+        # TextArena would also reseed the process-wide generator.
+        self._ta_env.rng = self.py_random
+        self._ta_env.reset(num_players=self.num_players, seed=None)
 
         logger.info("Reset Minesweeper.")
 
